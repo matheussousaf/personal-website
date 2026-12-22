@@ -4,11 +4,13 @@ import { ArrowLeft, ArrowUp, Plus } from "lucide-react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { dictionaries, type Locale } from "@/i18n";
 import { type LatestPost, type Reply, replyTo } from "./contact-agent-replies";
 import styles from "./contact-agent.module.css";
 
 type Message = { id: number; author: "you" | "agent"; parts: Reply };
 type AgentChat = {
+  locale: Locale;
   messages: readonly Message[];
   pending: boolean;
   draft: string;
@@ -20,10 +22,9 @@ type AgentChat = {
 };
 
 const AgentChatContext = createContext<AgentChat | null>(null);
-const suggestions = ["tell me about matheus", "what’s his stack?", "what’s he writing?"];
 
 /** The conversation survives view changes, but is never persisted or sent to a server. */
-export function AgentChatProvider({ children }: { children: ReactNode }) {
+export function AgentChatProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
   const [messages, setMessages] = useState<readonly Message[]>([]);
   const [pending, setPending] = useState(false);
   const [draft, setDraft] = useState("");
@@ -39,7 +40,7 @@ export function AgentChatProvider({ children }: { children: ReactNode }) {
     if (!text || pendingRef.current) return false;
     pendingRef.current = true;
     const question: Message = { id: nextId.current++, author: "you", parts: [text] };
-    const answer: Message = { id: nextId.current++, author: "agent", parts: replyTo(text, latestPost) };
+    const answer: Message = { id: nextId.current++, author: "agent", parts: replyTo(text, locale, latestPost) };
     setMessages((current) => [...current, question]);
     setPending(true);
     setOpen(true);
@@ -50,7 +51,7 @@ export function AgentChatProvider({ children }: { children: ReactNode }) {
       setPending(false);
     }, 650);
     return true;
-  }, []);
+  }, [locale]);
 
   const reset = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -62,7 +63,7 @@ export function AgentChatProvider({ children }: { children: ReactNode }) {
     setOpen(false);
   }, []);
 
-  const value = useMemo(() => ({ messages, pending, draft, open, setDraft, setOpen, send, reset }), [messages, pending, draft, open, send, reset]);
+  const value = useMemo(() => ({ locale, messages, pending, draft, open, setDraft, setOpen, send, reset }), [locale, messages, pending, draft, open, send, reset]);
   return <AgentChatContext.Provider value={value}>{children}</AgentChatContext.Provider>;
 }
 
@@ -111,7 +112,8 @@ export function changeChatLayout(section: HTMLElement | null, commit: () => void
 }
 
 function Chat({ chat, latestPost, children }: { chat: AgentChat; latestPost?: LatestPost; children: ReactNode }) {
-  const { messages, pending, draft, open, setDraft, setOpen, send, reset } = chat;
+  const { locale, messages, pending, draft, open, setDraft, setOpen, send, reset } = chat;
+  const t = dictionaries[locale].contact;
   const inputId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -170,20 +172,20 @@ function Chat({ chat, latestPost, children }: { chat: AgentChat; latestPost?: La
   };
 
   return (
-    <section ref={sectionRef} className={open ? `${styles.agent} ${styles.chat}` : styles.agent} aria-label={open ? "contact conversation" : "contact options"} data-chat={open ? "active" : "welcome"}>
+    <section ref={sectionRef} className={open ? `${styles.agent} ${styles.chat}` : styles.agent} aria-label={open ? t.conversation : t.options} data-chat={open ? "active" : "welcome"}>
       {open && (
         <header className={styles.header}>
-          <button type="button" className={styles.iconButton} onClick={() => changeLayout(() => setOpen(false))} aria-label="back to contact options" title="back to contact"><ArrowLeft size={16} strokeWidth={1.7} aria-hidden="true" /></button>
-          <button type="button" className={styles.iconButton} onClick={() => changeLayout(reset)} aria-label="new chat" title="new chat"><Plus size={16} strokeWidth={1.7} aria-hidden="true" /></button>
+          <button type="button" className={styles.iconButton} onClick={() => changeLayout(() => setOpen(false))} aria-label={t.back} title={t.backTitle}><ArrowLeft size={16} strokeWidth={1.7} aria-hidden="true" /></button>
+          <button type="button" className={styles.iconButton} onClick={() => changeLayout(reset)} aria-label={t.newChat} title={t.newChat}><Plus size={16} strokeWidth={1.7} aria-hidden="true" /></button>
         </header>
       )}
 
       {open && (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable conversation must be reachable for keyboard scrolling.
-        <div ref={logRef} className={styles.log} role="log" aria-label="conversation with my agent" tabIndex={0}>
+        <div ref={logRef} className={styles.log} role="log" aria-label={t.log} tabIndex={0}>
           {messages.map((message) => (
             <div key={message.id} className={styles.message} data-author={message.author}>
-              <span className={styles.visuallyHidden}>{message.author}</span>
+              <span className={styles.visuallyHidden}>{t.authors[message.author]}</span>
               <div className={styles.bubble}>
                 <p className={styles.text}>
                   {message.parts.map((part, index) => (
@@ -196,7 +198,7 @@ function Chat({ chat, latestPost, children }: { chat: AgentChat; latestPost?: La
               </div>
             </div>
           ))}
-          {pending && <div className={styles.message} data-pending="true"><span className={styles.visuallyHidden}>agent is replying</span><span className={styles.dots} aria-hidden="true"><span /><span /><span /></span></div>}
+          {pending && <div className={styles.message} data-pending="true"><span className={styles.visuallyHidden}>{t.replying}</span><span className={styles.dots} aria-hidden="true"><span /><span /><span /></span></div>}
         </div>
       )}
 
@@ -207,13 +209,13 @@ function Chat({ chat, latestPost, children }: { chat: AgentChat; latestPost?: La
       )}
 
       <form className={styles.composer} onSubmit={onSubmit}>
-        <label htmlFor={inputId} className={styles.visuallyHidden}>message my agent</label>
-        <textarea ref={inputRef} id={inputId} className={styles.input} rows={1} value={draft} placeholder="talk to my agent" autoComplete="off" enterKeyHint="send" onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} />
-        <button type="submit" className={styles.send} aria-label="send message" title="send message" aria-disabled={!canSend || undefined} data-sending={pending || undefined}><ArrowUp size={16} strokeWidth={2} aria-hidden="true" /></button>
+        <label htmlFor={inputId} className={styles.visuallyHidden}>{t.inputLabel}</label>
+        <textarea ref={inputRef} id={inputId} className={styles.input} rows={1} value={draft} placeholder={t.placeholder} autoComplete="off" enterKeyHint="send" onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} />
+        <button type="submit" className={styles.send} aria-label={t.send} title={t.send} aria-disabled={!canSend || undefined} data-sending={pending || undefined}><ArrowUp size={16} strokeWidth={2} aria-hidden="true" /></button>
       </form>
       {!open && (
-        <ul className={styles.suggestions} aria-label="suggested questions">
-          {suggestions.map((question) => <li key={question}><button type="button" className={styles.suggestion} aria-disabled={pending || undefined} onClick={() => sendMessage(question)}>{question}<span aria-hidden="true">↗</span></button></li>)}
+        <ul className={styles.suggestions} aria-label={t.suggestionsLabel}>
+          {t.suggestions.map((question) => <li key={question}><button type="button" className={styles.suggestion} aria-disabled={pending || undefined} onClick={() => sendMessage(question)}>{question}<span aria-hidden="true">↗</span></button></li>)}
         </ul>
       )}
     </section>

@@ -1,0 +1,89 @@
+.reach {
+  --reach-columns: 1.3fr 1fr 1fr 1fr;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--reach-columns);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.reach ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reach ul li {
+  margin: 0;
+  padding: 0;
+}
+
+/* Column names, with guides running down the whole figure behind the bars. */
+.columns {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  color: var(--site-muted);
+  text-align: center;
+}
+
+.columns li {
+  display: grid;
+  justify-items: center;
+}
+
+.columns li::after {
+  content: "";
+  position: absolute;
+  top: 2em;
+  bottom: 0;
+  z-index: -1;
+  border-left: 1px dashed var(--site-rule);
+}
+
+.label {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 1.1rem 0 0.5rem;
+  padding-right: 0.75em;
+  background: var(--site-bg);
+  color: var(--site-fg);
+}
+
+.bars {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+}
+
+.reach .bars li,
+.stack {
+  border: 1px solid var(--site-rule-strong);
+  border-radius: 2px;
+  background: var(--site-raised);
+  color: var(--site-text);
+  text-align: center;
+}
+
+.reach ul.bars li {
+  padding: 0.4em;
+}
+
+.stack {
+  grid-column: 1;
+}
+
+.reach ul.stack li {
+  padding: 0.6em 0.2em;
+}
+
+.stack li + li {
+  border-top: 1px solid var(--site-rule);
+}
+
+@media (max-width: 480px) {
+  .reach {
+    font-size: 12px;
+  }
+}

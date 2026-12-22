@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import type { Locale } from "@/i18n/config";
 
-const postsDirectory = path.join(process.cwd(), "content/posts");
+/**
+ * English posts sit directly in content/posts; translations use the same slug under content/posts/<locale>.
+ * Literal paths keep the build's file tracing scoped to these folders.
+ */
+function directory(locale: Locale) {
+  return locale === "pt" ? path.join(process.cwd(), "content/posts/pt") : path.join(process.cwd(), "content/posts");
+}
 
 export interface Post {
   slug: string;
@@ -15,13 +22,19 @@ export interface Post {
   content: string;
 }
 
-export function getAllPosts(): Post[] {
-  const fileNames = fs.readdirSync(postsDirectory);
-  const posts = fileNames.map((fileName) => {
-    const slug = fileName.replace(/\.md$/, "");
-    const fullPath = path.join(postsDirectory, fileName);
-    const fileContents = fs.readFileSync(fullPath, "utf8");
-    const { data, content } = matter(fileContents);
+function readPost(locale: Locale, slug: string) {
+  const fileContents = fs.readFileSync(path.join(directory(locale), `${slug}.md`), "utf8");
+  return matter(fileContents);
+}
+
+export function getAllPosts(locale: Locale): Post[] {
+  // Only markdown files: the translation folders are not posts.
+  const slugs = fs
+    .readdirSync(directory(locale), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => entry.name.replace(/\.md$/, ""));
+  const posts = slugs.map((slug) => {
+    const { data, content } = readPost(locale, slug);
 
     return {
       slug,
@@ -48,12 +61,9 @@ export function getPreviousPost(posts: Post[], currentSlug: string) {
   return posts[currentPostIndex - 1];
 }
 
-export function getPostBySlug(slug: string): Post {
-  const fullPath = path.join(postsDirectory, `${slug}.md`);
-  const fileContents = fs.readFileSync(fullPath, "utf8");
-  const { data, content } = matter(fileContents);
-
-  const posts = getAllPosts();
+export function getPostBySlug(slug: string, locale: Locale): Post {
+  const { data, content } = readPost(locale, slug);
+  const posts = getAllPosts(locale);
 
   return {
     slug,

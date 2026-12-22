@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowUpRight, MessageSquare } from "lucide-react";
+import { dictionaries, htmlLang, type Locale, languageNames, locales } from "@/i18n";
 import { AnimatedIcon } from "./animated-icon";
 import { changeChatLayout, useAgentChat } from "./contact-agent";
 import type { Dispatch, MouseEvent as ReactMouseEvent, ReactNode, SetStateAction } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import styles from "./notebook-shell.module.css";
 
@@ -16,6 +17,8 @@ type ViewState = {
   generation: number;
   /** CSS enter animation for browsers without the View Transitions API. */
   enter: boolean;
+  /** Article to come back to from the other sections; opening the archive closes it. */
+  openPost: string | null;
 };
 
 type Motion = "transition" | "css" | "none";
@@ -43,6 +46,11 @@ function ignore() {}
 /** Read mode only exists for the archive and articles; every other view resets it. */
 function isReadingView(key: string): boolean {
   return key === "writing" || key.startsWith("post-");
+}
+
+function nextOpenPost(key: string, current: string | null): string | null {
+  if (key.startsWith("post-")) return key;
+  return key === "writing" ? null : current;
 }
 
 /** Text fields and dialogs own their Escape (clearing input, closing the chat). */
@@ -136,10 +144,27 @@ function switchZen(
   });
 }
 
-export function NotebookShell({ views, initialView = "index" }: { views: Views; initialView?: string }) {
+export function NotebookShell({
+  views,
+  initialView = "index",
+  locale,
+  languages,
+}: {
+  views: Views;
+  initialView?: string;
+  locale: Locale;
+  /** This page in each language. */
+  languages: Readonly<Record<Locale, string>>;
+}) {
+  const t = dictionaries[locale];
   const chat = useAgentChat();
   const fallbackView = Object.hasOwn(views, initialView) ? initialView : "index";
-  const [view, setView] = useState<ViewState>(() => ({ key: fallbackView, generation: 0, enter: false }));
+  const [view, setView] = useState<ViewState>(() => ({
+    key: fallbackView,
+    generation: 0,
+    enter: false,
+    openPost: nextOpenPost(fallbackView, null),
+  }));
   const [zen, setZen] = useState(false);
   const [zenHovered, setZenHovered] = useState(false);
   const [zenFocused, setZenFocused] = useState(false);
@@ -151,6 +176,8 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
   const zenTargetRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  /** Where the reader left the open article. */
+  const leftPostRef = useRef<{ key: string; scrollY: number } | null>(null);
   const resumeChatRef = useRef(false);
   const railRef = useRef<HTMLElement>(null);
   const readingAnchorRef = useRef<HTMLDivElement>(null);
@@ -258,16 +285,37 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
     const commit = (motion: Motion) => {
       const next = targetRef.current;
       if (next === committedRef.current) return;
+      const previous = committedRef.current;
       committedRef.current = next;
+      if (previous.startsWith("post-")) leftPostRef.current = { key: previous, scrollY: window.scrollY };
+      else if (previous === "writing") leftPostRef.current = null;
+      const shell = shellRef.current;
+      const widthBefore = shell?.offsetWidth ?? 0;
       flushSync(() => {
-        setView((current) => ({ key: next, generation: current.generation + 1, enter: motion === "css" }));
+        setView((current) => ({
+          key: next,
+          generation: current.generation + 1,
+          enter: motion === "css",
+          openPost: nextOpenPost(next, current.openPost),
+        }));
         // Non-reading views return to the notebook, including during an in-flight layout change.
         if (!isReadingView(next)) {
           zenTargetRef.current = false;
           setZen(false);
         }
       });
-      revealContent("instant");
+      // The centered page is wider for articles, so slide its left edge to the new place instead of jumping.
+      const shift = shell ? (shell.offsetWidth - widthBefore) / 2 : 0;
+      if (shift && motion !== "none") {
+        shell?.animate([{ transform: `translateX(${shift}px)` }, { transform: "none" }], {
+          duration: 420,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        });
+      }
+      if (leftPostRef.current?.key === next) {
+        window.scrollTo({ top: leftPostRef.current.scrollY, behavior: "instant" });
+        mainRef.current?.focus({ preventScroll: true });
+      } else revealContent("instant");
     };
 
     const show = (target: string) => {
@@ -320,7 +368,7 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
     if (initialKey && initialKey !== committedRef.current) {
       committedRef.current = initialKey;
       targetRef.current = initialKey;
-      setView({ key: initialKey, generation: 0, enter: false });
+      setView({ key: initialKey, generation: 0, enter: false, openPost: nextOpenPost(initialKey, null) });
     }
 
     // Views change in place, so browser scroll restoration would scroll the outgoing view. Keep it
@@ -382,6 +430,10 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
   };
 
   const activeNav = view.key.startsWith("post-") ? "writing" : view.key;
+  // The other language opens on the same view: the route already serves its initial view, other views keep their fragment.
+  const switchHash = view.key === initialView ? "" : `#${view.key}`;
+  // The open article stays mounted while hidden, so what the reader expanded in it is still there on return.
+  const mountedViews = view.openPost && view.openPost !== view.key ? [view.openPost, view.key] : [view.key];
   const viewClassName = [view.generation % 2 === 0 ? styles.viewEven : styles.viewOdd, view.enter ? styles.enter : null]
     .filter(Boolean)
     .join(" ");
@@ -392,10 +444,10 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
       type="button"
       className={styles.zenToggle}
       data-zen-toggle=""
-      aria-label="read mode"
+      aria-label={t.readMode.label}
       aria-pressed={zenActive}
       aria-keyshortcuts={zenActive ? "Escape" : undefined}
-      title={zenActive ? "exit read mode (esc)" : "read mode"}
+      title={zenActive ? t.readMode.exit : t.readMode.label}
       onPointerEnter={(event) => { if (event.pointerType !== "touch") setZenHovered(true); }}
       onPointerLeave={() => setZenHovered(false)}
       onFocus={(event) => setZenFocused(event.currentTarget.matches(":focus-visible"))}
@@ -411,10 +463,10 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
   );
 
   return (
-    <div ref={shellRef} className={zenActive ? `${styles.shell} ${styles.zen}` : styles.shell} data-reading-docked={isReadingView(view.key) && readingDocked || undefined}>
+    <div ref={shellRef} className={zenActive ? `${styles.shell} ${styles.zen}` : styles.shell} data-reading-docked={isReadingView(view.key) && readingDocked || undefined} data-article={view.key.startsWith("post-") || undefined}>
       {/* biome-ignore lint/a11y/useValidAnchor: This is a skip link to #main; the handler also moves keyboard focus without changing the view hash. */}
       <a href="#main" className={styles.skipLink} onClick={skipToContent}>
-        skip to content
+        {t.skipLink}
       </a>
 
       <header ref={railRef} className={styles.rail}>
@@ -422,30 +474,43 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
           src="/images/matheus-dither.png"
           width={96}
           height={128}
-          alt="pixel portrait of matheus"
+          alt={t.identity.portrait}
           className={styles.avatar}
           decoding="async"
           fetchPriority="high"
         />
         <div className={styles.identity}>
-          <p className={styles.name}>matheus sousa</p>
-          <p className={styles.role}>
-            software engineer
-            <br />
-            brazil
-          </p>
+          <p className={styles.name}>{t.identity.name}</p>
+          <p className={styles.role}>{t.identity.role}</p>
+          <nav className={styles.languages} aria-label={t.language}>
+            {locales.map((code, index) => (
+              <Fragment key={code}>
+                {index > 0 && <span aria-hidden="true">/</span>}
+                <a
+                  href={`${languages[code]}${switchHash}`}
+                  lang={htmlLang[code]}
+                  hrefLang={htmlLang[code]}
+                  title={languageNames[code]}
+                  aria-current={code === locale ? "true" : undefined}
+                  onClick={code === locale ? (event) => event.preventDefault() : undefined}
+                >
+                  {code}
+                </a>
+              </Fragment>
+            ))}
+          </nav>
         </div>
         <div className={styles.menu}>
-          <nav className={styles.nav} aria-label="primary">
+          <nav className={styles.nav} aria-label={t.nav.label}>
             <ul>
               {navigation.map((key) => (
                 <li key={key}>
                   <a
-                    href={`#${key}`}
+                    href={`#${key === "writing" && !isReadingView(view.key) && view.openPost ? view.openPost : key}`}
                     aria-current={key === view.key ? "page" : key === activeNav ? "true" : undefined}
                   >
                     <span className={styles.bullet} aria-hidden="true" />
-                    {key}
+                    {t.nav[key]}
                   </a>
                 </li>
               ))}
@@ -455,7 +520,7 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
         {isReadingView(view.key) && (
           <div className={styles.headerActions}>
             {zenActive && showResume && (
-              <button type="button" className={styles.headerIcon} onClick={continueConversation} aria-label="resume chat" title="resume chat">
+              <button type="button" className={styles.headerIcon} onClick={continueConversation} aria-label={t.resumeChat} title={t.resumeChat}>
                 <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
@@ -464,7 +529,7 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
         )}
         {showResume && !zenActive && (
           <button type="button" className={styles.resumeControl} onClick={continueConversation}>
-            resume chat<ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
+            {t.resumeChat}<ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
       </header>
@@ -475,9 +540,17 @@ export function NotebookShell({ views, initialView = "index" }: { views: Views; 
             {!readingDocked && readingToggle}
           </div>
         )}
-        <div key={view.key} ref={viewRef} data-view={view.key} className={viewClassName}>
-          {views[view.key]}
-        </div>
+        {mountedViews.map((key) =>
+          key === view.key ? (
+            <div key={key} ref={viewRef} data-view={key} className={viewClassName}>
+              {views[key]}
+            </div>
+          ) : (
+            <div key={key} hidden>
+              {views[key]}
+            </div>
+          ),
+        )}
       </main>
     </div>
   );

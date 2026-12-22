@@ -25,31 +25,31 @@
 .prose > h3,
 .prose > h4 {
   scroll-margin-top: 2rem;
-  font-weight: var(--prose-heading-weight, 400);
+  font-weight: 600;
   color: var(--site-fg);
   text-wrap: balance;
 }
 
 .prose > h2 {
-  font-size: var(--prose-h2-size, 1.375rem);
-  line-height: var(--prose-heading-leading, 1.5);
+  font-size: var(--prose-h2-size, 1.5rem);
+  line-height: 1.35;
   letter-spacing: -0.02em;
 }
 
 .prose > h3 {
-  font-size: var(--prose-h3-size, 1.25rem);
-  line-height: var(--prose-heading-leading, 1.5);
+  font-size: var(--prose-h3-size, 1.375rem);
+  line-height: 1.35;
   letter-spacing: -0.02em;
 }
 
 .prose > h4 {
-  font-size: var(--prose-h4-size, 1.1875rem);
-  line-height: var(--prose-heading-leading, 1.5);
+  font-size: 1.1875rem;
+  line-height: 1.35;
   letter-spacing: -0.01em;
 }
 
 .prose > * + :is(h2, h3, h4) {
-  margin-top: 2.4em;
+  margin-top: 2.25em;
 }
 
 .prose > :is(h2, h3, h4) + * {
@@ -145,6 +145,109 @@
 .prose > * + blockquote,
 .prose > blockquote + * {
   margin-top: 1.75em;
+}
+
+/* Claude Code's old ultracode keyword: violet letters with a passing glimmer. */
+.ultracode {
+  background: linear-gradient(100deg, #a78bfa 40%, #f5f3ff 50%, #a78bfa 60%) 100% 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: glimmer 3s linear infinite;
+}
+
+@keyframes glimmer {
+  60%,
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Forced colors drop the gradient, which would leave the letters invisible. */
+@media (forced-colors: active) {
+  .ultracode {
+    color: CanvasText;
+  }
+}
+
+/* Quiet side notes, collapsed until clicked */
+.prose details {
+  border-radius: 2px;
+  background: var(--site-raised);
+  color: var(--site-muted);
+  font-size: 0.875em;
+  line-height: 1.7;
+}
+
+.prose summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.6em 1.1em;
+  cursor: pointer;
+  list-style: none;
+  transition: color 150ms ease;
+}
+
+.prose summary::-webkit-details-marker {
+  display: none;
+}
+
+.prose summary:hover {
+  color: var(--site-fg);
+}
+
+.prose summary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  transition: transform 500ms ease;
+}
+
+.prose details[open] svg {
+  transform: rotate(180deg);
+}
+
+.prose summary circle:first-child {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* Aligned with the label, past the atom. */
+.prose details > p {
+  margin: 0;
+  padding: 0 1.1em 0.9em calc(1.85em + 16px);
+}
+
+/* Questions that open their answer, stacked as a list */
+.prose details[data-kind="ask"] {
+  background: none;
+  color: var(--site-text);
+  font-size: 1em;
+}
+
+.prose details[data-kind="ask"] + details[data-kind="ask"] {
+  margin-top: 0;
+}
+
+.prose details[data-kind="ask"] > summary {
+  align-items: flex-start;
+  padding: 0.3em 0;
+  color: var(--site-fg);
+}
+
+.prose details[data-kind="ask"]:not([open]) > summary {
+  text-decoration: underline dotted var(--site-rule-strong);
+  text-underline-offset: 0.3em;
+}
+
+/* Centered on the first line when a question wraps. */
+.prose details[data-kind="ask"] > summary svg {
+  margin-top: calc((1.7em - 16px) / 2);
+}
+
+.prose details[data-kind="ask"] > p {
+  padding: 0 0 0.6em calc(0.75em + 16px);
 }
 
 /* Section breaks */
@@ -251,7 +354,13 @@
 
 
 @media (prefers-reduced-motion: reduce) {
-  .prose a {
+  .prose a,
+  .prose summary,
+  .prose summary svg {
     transition: none;
+  }
+
+  .ultracode {
+    animation: none;
   }
 }

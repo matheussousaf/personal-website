@@ -1,0 +1,83 @@
+.timeline {
+  display: grid;
+  gap: 1.75rem;
+  padding-block: 0.5rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.label {
+  margin: 0 0 0.75rem;
+  color: var(--site-fg);
+}
+
+.timeline .steps {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The line runs behind the dots, which sit above each step's name. */
+.steps::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--site-rule-strong);
+}
+
+.timeline .steps li {
+  position: relative;
+  margin: 0;
+  padding: 18px 0 0;
+  color: var(--site-muted);
+  text-align: center;
+}
+
+.steps li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--site-rule-strong);
+  border-radius: 50%;
+  background: var(--site-bg);
+  transform: translateX(-50%);
+}
+
+.timeline .steps li[data-marked] {
+  color: var(--site-fg);
+}
+
+.steps li[data-marked]::before,
+.legend::before {
+  border-color: var(--site-fg);
+  background: var(--site-fg);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  color: var(--site-muted);
+}
+
+.legend::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+@media (max-width: 480px) {
+  .timeline {
+    font-size: 12px;
+  }
+}

@@ -1,17 +1,12 @@
-export const introduction =
-  "i’m matheus, a software engineer based in brazil.";
+import type { Dictionary } from "@/i18n";
 
-export const story = [
-  "i work with ai and build products, from working through an idea to getting the details right. i enjoy being involved in both how something works and how people use it.",
-  "i write here about software, interfaces, and the things i’m learning and making.",
-];
-
-export const tools = [
-  { label: "languages", value: "JavaScript, TypeScript, Python" },
-  { label: "interface", value: "React, Next.js" },
-  { label: "runtime", value: "Node.js" },
-  { label: "data", value: "PostgreSQL, MongoDB" },
-  { label: "infra", value: "AWS, Docker" },
+/** Biography copy and tool labels are translated in `src/i18n`; values here are the same in every language. */
+export const tools: readonly { key: keyof Dictionary["profile"]["tools"]; value: string }[] = [
+  { key: "languages", value: "JavaScript, TypeScript, Python" },
+  { key: "interface", value: "React, Next.js" },
+  { key: "runtime", value: "Node.js" },
+  { key: "data", value: "PostgreSQL, MongoDB" },
+  { key: "infra", value: "AWS, Docker" },
 ];
 
 export const contacts = [

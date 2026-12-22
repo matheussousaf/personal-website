@@ -160,6 +160,13 @@
   text-align: left;
 }
 
+/* Article titles outrank the bold section headings below them. */
+.articleHeader > .heading {
+  font-size: var(--notebook-heading-size, 30px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 .articleHeader > a {
   justify-self: start;
   margin-bottom: 12px;

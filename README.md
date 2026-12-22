@@ -15,17 +15,27 @@ Use `pnpm-lock.yaml` for reproducible installs; pnpm is the only supported packa
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-Edit `src/components/site/notebook.tsx` for the views, `src/components/site/profile.ts` for the biography, tools, and contact details, and `content/posts/*.md` for articles.
+Edit `src/components/site/notebook.tsx` for the views, `src/i18n/en.ts` and `src/i18n/pt.ts` for the interface copy and biography, `src/components/site/profile.ts` for tool values and contact details, and `content/posts/*.md` for articles.
 
 ## Pages and interface
 
 - The index, biography, writing archive, contact details, and articles open as views inside the same notebook shell. Internal navigation does not reload the document or replace the sidebar.
-- Views have shareable fragment URLs: `/#about`, `/#writing`, `/#contact`, and `/#post-voice-interfaces`. Browser back/forward and reload preserve the selected view.
+- Views have shareable fragment URLs: `/#about`, `/#writing`, `/#contact`, and `/#post-voice-interfaces`. Browser back/forward and reload preserve the selected view. Leaving an open article for another section keeps it: “writing” returns to it at the same position, and “writing” or “← writing” from inside the article goes back to the archive.
 - Existing `/about`, `/writing`, and `/posts/[slug]` URLs remain entry points into the corresponding notebook view, with server-rendered content and route metadata. Unknown post slugs return 404.
-- The default desktop notebook is centered within an 848px maximum width, with a sticky identity rail beside the content column. On mobile, identity and navigation sit above the content.
+- The default desktop notebook is centered within an 848px maximum width, widening to 1016px for articles, with a sticky identity rail beside the content column. On mobile, identity and navigation sit above the content.
 - `notebook-shell.tsx` handles active views and navigation; `notebook-shell.module.css` handles layout and transitions. Content styles live in `notebook-content.module.css`.
 - Personal copy and navigation favor lowercase; article text and technology names retain their original casing. Keyboard focus moves to the new content, and a skip link bypasses the identity rail.
-- The index and about view share their introduction from `profile.ts`. The profile uses “software engineer” and describes current work with AI, products, and interfaces without a career timeline. About copy, role labels, metadata, and the agent’s biography response stay aligned; the tools list remains on the index rather than the about page.
+- The index and about view share their introduction from the language dictionary. The profile uses “software engineer” and describes current work with AI, products, and interfaces without a career timeline. About copy, metadata, and the agent’s biography response stay aligned, while the identity rail simply says “tech nerd”; the tools list remains on the index rather than the about page.
+
+## Languages
+
+English is the default and keeps the URLs above. Brazilian Portuguese is served statically under `/pt` with the same paths and slugs: `/pt`, `/pt/about`, `/pt/writing`, and `/pt/posts/[slug]`. There is no browser-language detection or redirect. Each language has its own root layout in `src/app/(en)` and `src/app/(pt)`, so `<html lang>` is `en` or `pt-BR` in the server HTML; pages declare canonical and `hreflang` alternates (`en`, `pt-BR`, `x-default`).
+
+- All interface copy lives in one typed dictionary per language: `src/i18n/en.ts` defines the shape and `src/i18n/pt.ts` must match it, so a missing translation is a type error. View keys and fragments (`#about`, `#writing`, `#post-<slug>`) are the same in both languages; only labels change. Dates follow the language.
+- Portuguese posts live in `content/posts/pt/<slug>.md` with the same front matter keys and file name as the English post.
+- A quiet “en / pt” switch under the identity links to the same view in the other language, including a fragment view such as `/#about` → `/pt#about`. It is a plain link, so it works without JavaScript and remains in the read-mode header.
+- The contact agent understands Portuguese questions on `/pt` and replies in Portuguese, still deterministically.
+- Unmatched URLs in either language use the English `global-not-found.tsx`, since there is no single root layout to compose a 404 from.
 
 ## Contact and reading modes
 
@@ -53,7 +63,7 @@ Read mode stays active between the writing list and articles, but resets when le
 
 ## Page transitions
 
-Normal view changes animate only the content and the small navigation marker. Native View Transitions fade outgoing content for 80ms, then bring the new content in over 120ms with a 5px rise. The navigation marker moves over 200ms. Separating the fades prevents overlapping text.
+Normal view changes animate only the content and the small navigation marker. Native View Transitions fade outgoing content for 80ms, then bring the new content in over 120ms with a 5px rise. The navigation marker moves over 200ms. Separating the fades prevents overlapping text. Opening an article takes longer: the page slides to its wider layout while the article rises in over 420ms, and it slides back on the way out.
 
 Browsers without View Transitions use a short CSS entrance animation. Reduced-motion preferences disable both paths. Navigation uses native fragment history rather than private Next.js router-state access. Page and layout transitions use browser APIs; Motion is confined to SVG icon interactions.
 
@@ -65,9 +75,11 @@ Read-mode toggles fade out two intact regions—the navigation and content—ove
 
 Geist Sans is self-hosted in `public/fonts/geist-sans-latin.woff2` (29,400 bytes), with its SIL Open Font License alongside it. The variable font covers weights 400–600, is preloaded once, uses `font-display: swap`, and falls back to system sans-serif fonts. Navigation, articles, and tweet embeds use the sans face; code retains system monospace fonts. No Google Fonts request is made at build time or in the browser. Font declarations and colors live in `src/app/globals.css`.
 
-The type scale uses 13–14px supporting labels, 15–17px navigation and body text, and 19–24px introductions and page headings. Article headings, code, tables, and embedded-post text follow the same enlarged scale.
+The type scale uses 13–14px supporting labels, 15–17px navigation and body text, and 19–24px introductions and page headings. Code, tables, and embedded-post text follow the same enlarged scale. Article titles and section headings are semibold in both layouts: 30px titles with 22–24px sections normally, growing to at most 36px and 24–28px in read mode.
 
-Routes are statically prerendered. View content is prepared on the server; only the active view is mounted in the browser. The layout experiments, comparison controls, and superseded page components have been removed.
+`next.config.ts` sends the security headers, including a Content Security Policy that allows only this site, Giphy images, and the X/Twitter embed hosts. A new external image, script, or API host must be added there or browsers will block it.
+
+Routes are statically prerendered. View content is prepared on the server; only the active view and the last open article are mounted in the browser. The layout experiments, comparison controls, and superseded page components have been removed.
 
 Tweet-rendering code loads only when an article view is mounted. `react-tweet` handles omitted entity objects and arrays, including quoted tweets. The adapter copies display-text ranges before rendering because enrichment mutates them; cached tweet data stays intact. An unavailable tweet displays the library's not-found state rather than preventing the article from loading.
 
@@ -80,7 +92,7 @@ pnpm start
 
 ## Dependency maintenance and verification
 
-Dependencies use current stable releases, including Next.js 16.3.7, React 19.3.0, TypeScript 7.0.2, Tailwind CSS 4.3.3, Biome 2.5.14, and Lucide 1.48.0. Next.js 16 uses Turbopack for both development and production builds. Its development server generates `AGENTS.md` and `CLAUDE.md` to point assistants to the installed framework documentation.
+Dependencies use current stable releases, including Next.js 16.5.3, React 19.3.0, TypeScript 7.0.2, Tailwind CSS 4.3.3, Biome 2.5.14, and Lucide 1.48.0. Next.js 16 uses Turbopack for both development and production builds. Its development server generates `AGENTS.md` and `CLAUDE.md` to point assistants to the installed framework documentation.
 
 ```bash
 pnpm lint
@@ -94,7 +106,7 @@ pnpm outdated
 
 There is no automated test suite configured. Runtime smoke checks cover the production routes and unknown-post 404, static assets and image optimization, desktop/mobile navigation, browser history and fragment reloads, read mode, chat replies/resume/reset, and tweet rendering with missing entities. External tweets may be unavailable independently of the application; check that their not-found state does not break the article.
 
-Known framework diagnostic: under `next start`, Next.js 16.3.7 logs `Internal: NoFallbackError` for an unknown `/posts/[slug]` with `dynamicParams = false`. The response is still the expected HTTP 404 and not-found page. Keep the static-route constraint rather than suppressing the log or enabling request-time rendering solely to avoid it.
+Known framework diagnostic: under `next start`, Next.js 16.5.3 logs `Internal: NoFallbackError` for an unknown `/posts/[slug]` or `/pt/posts/[slug]` with `dynamicParams = false`. The response is still the expected HTTP 404 and not-found page. Keep the static-route constraint rather than suppressing the log or enabling request-time rendering solely to avoid it.
 
 ## Learn More
 

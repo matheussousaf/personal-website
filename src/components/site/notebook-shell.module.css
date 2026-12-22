@@ -73,6 +73,36 @@
   line-height: 1.5;
 }
 
+/* quiet "en / pt" switch under the role, in the muted navigation style */
+.languages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--site-rule-strong);
+}
+
+.languages a {
+  position: relative;
+  color: var(--site-muted);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+/* a comfortable touch target without moving the text */
+.languages a::after {
+  content: "";
+  position: absolute;
+  inset: -6px -6px;
+}
+
+.languages a:hover,
+.languages a[aria-current] {
+  color: var(--site-fg);
+}
+
 .menu {
   grid-column: 1 / -1;
   min-height: 32px;
@@ -224,17 +254,19 @@
   flex: none;
 }
 
+/* Articles open into a wider page. */
+.shell[data-article]:not(.zen) {
+  max-width: 1016px;
+}
+
 /* Focused reading: the identity and links become a compact sticky top navigation. */
 .shell.zen {
   --zen-measure: 704px;
   --reading-inset: 112px;
   --prose-size: 18px;
   --prose-leading: 1.85;
-  --prose-heading-weight: 500;
-  --prose-heading-leading: 1.35;
-  --prose-h2-size: 1.5rem;
-  --prose-h3-size: 1.3125rem;
-  --prose-h4-size: 1.1875rem;
+  --prose-h2-size: 1.625rem;
+  --prose-h3-size: 1.5rem;
   --notebook-heading-size: clamp(28px, 7vw, 36px);
   --notebook-heading-weight: 500;
   --notebook-heading-leading: 1.2;
@@ -276,6 +308,16 @@
 
 .zen .role {
   display: none;
+}
+
+.zen .identity {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.zen .languages {
+  margin-top: 0;
 }
 
 .zen .menu {
@@ -325,7 +367,7 @@
 @media (min-width: 560px) {
   .shell.zen {
     --prose-size: 19px;
-    --prose-h2-size: 1.625rem;
+    --prose-h2-size: 1.75rem;
 
     font-size: 17px;
   }
@@ -376,6 +418,19 @@ html:has(.shell)::view-transition-old(notebook-view-odd) {
 html:has(.shell)::view-transition-new(notebook-view-even),
 html:has(.shell)::view-transition-new(notebook-view-odd) {
   animation: viewIn 120ms cubic-bezier(0.2, 0, 0, 1) 80ms both;
+}
+
+/* An opening article settles in along with the widening page. */
+html:has(.shell[data-article])::view-transition-new(notebook-view-even),
+html:has(.shell[data-article])::view-transition-new(notebook-view-odd) {
+  animation: articleIn 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+@keyframes articleIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 html:has(.shell)::view-transition-group(notebook-marker) {
@@ -429,6 +484,10 @@ html:has(.shell)::view-transition-new(notebook-marker) {
 }
 
 @media (min-width: 760px) {
+  .shell[data-article]:not(.zen) {
+    --prose-size: 18px;
+  }
+
   .shell {
     --notebook-top: 88px;
 
