@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // English and Portuguese have separate root layouts, so unmatched URLs need an app-wide 404.
+  experimental: {
+    globalNotFound: true,
+  },
 };
 
 export default nextConfig;
